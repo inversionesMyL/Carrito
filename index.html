@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu carrito de M&amp;L</title>
+<style>
+:root{--bg:#fff0f6;--card:#fff;--ink:#3b1030;--mute:#9a6b88;--pink:#e83e8c;--pink2:#ff7eb6;--gold:#c9973a;--line:#f6cfe2;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#2a0f22;--card:#3a1830;--ink:#ffe8f3;--mute:#d49ab9;--pink:#ff5fa8;--pink2:#ff8cc4;--gold:#f0c060;--line:#5a2a4a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,sans-serif;max-width:560px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:24px;margin:6px 0 2px;text-align:center;background:linear-gradient(90deg,var(--pink),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--mute);font-size:13px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:11px;border:2px solid var(--pink);background:transparent;color:var(--pink);border-radius:999px;font-weight:700;font-size:15px}
+.tabs button.on{background:linear-gradient(90deg,var(--pink),var(--pink2));color:#fff;border-color:transparent}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(232,62,140,.10)}
+.card h2{margin:0 0 10px;font-size:16px}
+label{font-size:12px;color:var(--mute);display:block;margin:8px 0 3px}
+input{width:100%;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{width:100%;padding:13px;border:0;border-radius:14px;background:linear-gradient(90deg,var(--pink),var(--pink2));color:#fff;font-size:16px;font-weight:700;margin-top:10px}
+.btn.ghost{background:transparent;color:var(--pink);border:2px solid var(--pink)}
+.photo{display:flex;align-items:center;gap:10px;margin-top:8px}
+.photo label.pick{margin:0;padding:10px 14px;border-radius:14px;border:2px dashed var(--pink);color:var(--pink);font-weight:700;font-size:14px}
+.photo input{display:none}
+.thumb{width:54px;height:54px;border-radius:14px;object-fit:cover;background:var(--line);flex:none}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.item:last-child{border-bottom:0}
+.info{flex:1;min-width:0}.info b{display:block;overflow-wrap:anywhere}.info small{color:var(--mute)}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:30px;height:30px;border-radius:50%;border:0;background:var(--line);color:var(--ink);font-size:18px;font-weight:700}
+.del{border:0;background:transparent;color:var(--mute);font-size:18px}
+.total{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,var(--pink),var(--gold));color:#fff;font-weight:800;font-size:20px}
+.total span:first-child{font-size:13px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:7px 12px;border-radius:999px;background:var(--bg);border:1.5px solid var(--line);color:var(--ink);font-size:13px}
+.chip b{color:var(--pink)}
+.empty{text-align:center;color:var(--mute);padding:14px 0;font-size:14px}
+.msg{text-align:center;font-size:13px;color:var(--pink);min-height:18px;margin-top:6px}
+.warn{background:#fff3cd;color:#664d03;border-radius:14px;padding:12px;font-size:14px;margin-bottom:12px}
+.link{background:none;border:0;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:8px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<h1>✨ Tu carrito de M&amp;L ✨</h1>
+<div class="sub">Mira cuánto llevas y cuánto es tu total</div>
+<div class="warn hide" id="setup">Falta pegar tu configuración de Firebase en el archivo (busca FIREBASE_CONFIG).</div>
+<div class="tabs" id="tabs"><button id="tV" class="on">💄 Vendedora</button><button id="tC">🛍️ Clienta</button></div>
+
+<div id="vV">
+  <div class="card" id="login">
+    <h2>Entrar como vendedora</h2>
+    <label>Correo</label><input id="em" type="email" autocomplete="username">
+    <label>Contraseña</label><input id="pw" type="password" autocomplete="current-password">
+    <button class="btn" id="go">Entrar</button>
+    <div class="msg" id="lmsg"></div>
+  </div>
+  <div id="panel" class="hide">
+    <div class="card">
+      <h2>1. ¿Quién compra?</h2>
+      <label>Usuario de TikTok (pégalo aquí)</label>
+      <input id="user" placeholder="@usuario" autocapitalize="off" autocomplete="off">
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="card">
+      <h2>2. Agregar producto</h2>
+      <div class="photo"><img id="prev" class="thumb hide" alt=""><label class="pick">📷 Foto<input id="file" type="file" accept="image/*" capture="environment"></label></div>
+      <label>Producto</label><input id="name" placeholder="Ej: Labial rosa mate">
+      <div class="row"><div><label>Precio (L)</label><input id="price" type="number" inputmode="decimal" placeholder="0"></div><div><label>Cantidad</label><input id="qtyIn" type="number" inputmode="numeric" value="1" min="1"></div></div>
+      <button class="btn" id="add">Agregar al carrito 💖</button>
+      <div class="msg" id="msg"></div>
+    </div>
+    <div class="card" id="cartV"></div>
+    <div style="text-align:center"><button class="link" id="out">Cerrar sesión</button></div>
+  </div>
+</div>
+
+<div id="vC" class="hide">
+  <div class="card" id="askC">
+    <h2>Mi carrito</h2>
+    <label>Tu usuario de TikTok</label>
+    <input id="cuser" placeholder="@usuario" autocapitalize="off" autocomplete="off">
+    <button class="btn" id="see">Ver mi carrito</button>
+  </div>
+  <div class="card hide" id="cartC"></div>
+</div>
+
+<script type="module">
+/* ====== PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE (FIREBASE_CONFIG) ====== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD7NNUmaLBc-6pzl6JrHsVHI4aKW3sr0Ac",
+  authDomain: "carrito-de-compras-251e1.firebaseapp.com",
+  projectId: "carrito-de-compras-251e1",
+  appId: "1:551570732044:web:f161624a22827f6d726a29"
+};
+/* ====================================================================== */
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,deleteDoc,onSnapshot,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const $=i=>document.getElementById(i);
+const norm=u=>(u||"").trim().replace(/^@+/,"").toLowerCase();
+const L=n=>"L "+Number(n).toLocaleString("es-HN",{minimumFractionDigits:0,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=t=>{$("msg").textContent=t;setTimeout(()=>$("msg").textContent="",2500)};
+const ready=!FIREBASE_CONFIG.apiKey.startsWith("PEGA");
+let db,auth,clients={},cur="",img="",clearArm=false,unsubList=null,unsubC=null;
+const items=u=>(clients[u]&&clients[u].items)||[];
+const totals=u=>{let t=0,p=0;items(u).forEach(i=>{t+=i.price*i.qty;p+=i.qty});return{t,p}};
+
+function cartHTML(u,edit){
+  const it=items(u),T=totals(u);
+  if(!it.length)return'<div class="empty">Aún no hay productos en este carrito 💄</div>';
+  let h='<h2>'+(edit?'Carrito de @'+esc(u):'Hola @'+esc(u)+' 💖')+'</h2>';
+  it.forEach(i=>{
+    h+='<div class="item">'+(i.img?'<img class="thumb" alt="" src="'+esc(i.img)+'">':'<div class="thumb"></div>')+
+    '<div class="info"><b>'+esc(i.name)+'</b><small>'+L(i.price)+' c/u</small></div>'+
+    (edit?'<div class="qty"><button data-a="m" data-id="'+esc(i.id)+'">−</button><b>'+i.qty+'</b><button data-a="p" data-id="'+esc(i.id)+'">+</button></div><button class="del" data-a="d" data-id="'+esc(i.id)+'">✕</button>'
+    :'<div style="text-align:right"><b>x'+i.qty+'</b><br><small>'+L(i.price*i.qty)+'</small></div>')+'</div>';
+  });
+  h+='<div class="total"><span>'+T.p+' producto'+(T.p==1?'':'s')+'<br>Total a pagar</span><span>'+L(T.t)+'</span></div>';
+  if(edit)h+='<button class="btn ghost" data-a="c">📋 Copiar resumen</button><button class="btn ghost" data-a="l">🔗 Copiar enlace de la clienta</button><button class="btn ghost" data-a="x">'+(clearArm?'¿Seguro? Toca otra vez para vaciar':'🗑️ Vaciar carrito')+'</button>';
+  return h;
+}
+function render(){
+  $("chips").innerHTML=Object.keys(clients).map(n=>'<button class="chip" data-u="'+esc(n)+'">@'+esc(n)+' · <b>'+L(totals(n).t)+'</b></button>').join("");
+  $("cartV").innerHTML=cur?cartHTML(cur,true):'<div class="empty">Escribe el usuario de la clienta para empezar</div>';
+}
+async function persist(){
+  try{
+    if(!items(cur).length)await deleteDoc(doc(db,"carritos",cur));
+    else await setDoc(doc(db,"carritos",cur),{items:items(cur),updated:Date.now()});
+  }catch(e){say("No se pudo guardar. Revisa tu conexión")}
+}
+function copyText(t){
+  const fb=()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");say("Copiado ✅")}catch(e){say("No se pudo copiar")}document.body.removeChild(a)};
+  try{navigator.clipboard.writeText(t).then(()=>say("Copiado ✅"),fb)}catch(e){fb()}
+}
+function resize(file,cb){
+  const r=new FileReader();
+  r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,160/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.6))};im.src=r.result};
+  r.readAsDataURL(file);
+}
+/* ---- Clienta: ve su carrito en vivo ---- */
+function watchClient(u){
+  if(!ready||!u)return;
+  if(unsubC)unsubC();
+  $("cartC").classList.remove("hide");
+  unsubC=onSnapshot(doc(db,"carritos",u),s=>{
+    clients[u]=s.exists()?s.data():{items:[]};
+    $("cartC").innerHTML=s.exists()&&items(u).length?cartHTML(u,false):'<div class="empty">Aún no hay productos para @'+esc(u)+' 💄</div>';
+  },()=>{$("cartC").innerHTML='<div class="empty">No se pudo cargar. Intenta de nuevo</div>'});
+}
+/* ---- Vendedora ---- */
+$("user").addEventListener("input",function(){cur=norm(this.value);clearArm=false;render()});
+$("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;cur=b.dataset.u;$("user").value="@"+cur;clearArm=false;render()});
+$("file").addEventListener("change",function(){const f=this.files[0];if(!f)return;resize(f,d=>{img=d;$("prev").src=d;$("prev").classList.remove("hide")})});
+$("add").addEventListener("click",async()=>{
+  const n=$("name").value.trim(),p=parseFloat($("price").value),q=parseInt($("qtyIn").value)||1;
+  if(!cur){say("Primero escribe el usuario de la clienta");return}
+  if(!n||isNaN(p)||p<0){say("Falta el nombre o el precio");return}
+  if(!clients[cur])clients[cur]={items:[]};
+  clients[cur].items.push({id:Date.now()+"",name:n,price:p,qty:q,img:img});
+  $("name").value="";$("price").value="";$("qtyIn").value=1;img="";$("prev").classList.add("hide");$("file").value="";clearArm=false;
+  render();await persist();say("Agregado ✅");
+});
+$("cartV").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b||!cur)return;
+  const a=b.dataset.a,it=items(cur),i=it.find(x=>x.id===b.dataset.id);
+  if(a==="p"&&i)i.qty++;
+  else if(a==="m"&&i){i.qty--;if(i.qty<1)clients[cur].items=it.filter(x=>x!==i)}
+  else if(a==="d"&&i)clients[cur].items=it.filter(x=>x!==i);
+  else if(a==="c"){const T=totals(cur);copyText("Hola @"+cur+" 💖 Tu pedido:\n"+it.map(x=>"• "+x.name+" x"+x.qty+" = "+L(x.price*x.qty)).join("\n")+"\nTotal: "+L(T.t));return}
+  else if(a==="l"){copyText(location.origin+location.pathname+"?u="+encodeURIComponent(cur));return}
+  else if(a==="x"){if(!clearArm){clearArm=true;render();return}clients[cur].items=[];clearArm=false}
+  render();await persist();
+});
+$("go").addEventListener("click",async()=>{
+  if(!ready){$("lmsg").textContent="Primero pega tu configuración de Firebase";return}
+  $("lmsg").textContent="Entrando...";
+  try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("lmsg").textContent=""}
+  catch(e){var c=(e&&e.code)||"desconocido";$("lmsg").textContent=(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-email")?"Correo o contraseña incorrectos ("+c+")":(c==="auth/network-request-failed"?"No hay conexión con Firebase. Abre la app desde su enlace en internet ("+c+")":"Error: "+c)}
+});
+$("out").onclick=()=>signOut(auth);
+/* ---- Pestañas y arranque ---- */
+function tab(v){$("vV").classList.toggle("hide",!v);$("vC").classList.toggle("hide",v);$("tV").classList.toggle("on",v);$("tC").classList.toggle("on",!v)}
+$("tV").onclick=()=>tab(true);$("tC").onclick=()=>tab(false);
+$("see").onclick=()=>{const u=norm($("cuser").value);if(u)watchClient(u)};
+
+if(!ready)$("setup").classList.remove("hide");
+else{
+  db=getFirestore(initializeApp(FIREBASE_CONFIG));auth=getAuth();
+  const q=norm(new URLSearchParams(location.search).get("u"));
+  if(q){ // enlace de clienta: solo ve su carrito
+    $("tabs").classList.add("hide");$("vV").classList.add("hide");$("vC").classList.remove("hide");$("askC").classList.add("hide");
+    watchClient(q);
+  }else{
+    onAuthStateChanged(auth,u=>{
+      $("login").classList.toggle("hide",!!u);$("panel").classList.toggle("hide",!u);
+      if(unsubList){unsubList();unsubList=null}
+      if(u)unsubList=onSnapshot(collection(db,"carritos"),s=>{
+        const c={};s.forEach(d=>c[d.id]=d.data());clients=c;render();
+      },()=>say("No se pudo leer. Revisa las reglas de Firestore"));
+    });
+  }
+}
+render();
+</script>
+</body>
+</html>
