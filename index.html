@@ -47,7 +47,7 @@ input{width:100%;padding:12px;border-radius:14px;border:1.5px solid var(--line);
 <h1>✨ Tu carrito de M&amp;L ✨</h1>
 <div class="sub">Mira cuánto llevas y cuánto es tu total</div>
 <div class="warn hide" id="setup">Falta pegar tu configuración de Firebase en el archivo (busca FIREBASE_CONFIG).</div>
-<div class="tabs" id="tabs"><button id="tV" class="on">💄 Vendedora</button><button id="tC">🛍️ Clienta</button></div>
+<div class="tabs hide" id="tabs"><button id="tV" class="on">💄 Vendedora</button><button id="tC">🛍️ Clienta</button></div>
 
 <div id="vV">
   <div class="card" id="login">
@@ -193,9 +193,10 @@ if(!ready)$("setup").classList.remove("hide");
 else{
   db=getFirestore(initializeApp(FIREBASE_CONFIG));auth=getAuth();
   const q=norm(new URLSearchParams(location.search).get("u"));
-  if(q){ // enlace de clienta: solo ve su carrito
-    $("tabs").classList.add("hide");$("vV").classList.add("hide");$("vC").classList.remove("hide");$("askC").classList.add("hide");
-    watchClient(q);
+  const adm=new URLSearchParams(location.search).has("vendedora");
+  if(q||!adm){ // clientas: solo ven su carrito; el panel de vendedora solo se abre con ?vendedora
+    $("vV").classList.add("hide");$("vC").classList.remove("hide");
+    if(q){$("askC").classList.add("hide");watchClient(q)}
   }else{
     onAuthStateChanged(auth,u=>{
       $("login").classList.toggle("hide",!!u);$("panel").classList.toggle("hide",!u);
