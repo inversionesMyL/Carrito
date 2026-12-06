@@ -50,6 +50,8 @@ body{padding-bottom:96px}
 .nav .ic{font-size:26px;position:relative;line-height:1.1}
 .bdg{position:absolute;top:-4px;right:-14px;background:var(--pink);color:#fff;font-size:11px;font-style:normal;border-radius:999px;padding:1px 6px;font-weight:700}
 .gh{font-weight:700;color:var(--pink);margin:14px 0 2px;font-size:14px}
+.sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom,0px));width:calc(100% - 24px);max-width:536px;z-index:19;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--card);border:1.5px solid var(--pink);border-radius:16px;box-shadow:0 4px 14px rgba(232,62,140,.25)}
+.sbar b{font-size:15px}
 .hide{display:none}
 </style>
 </head>
@@ -98,11 +100,13 @@ body{padding-bottom:96px}
     <div class="card" id="cartV"></div>
     <div style="text-align:center"><button class="link" id="out">Cerrar sesión</button></div>
     </div>
-    <nav class="nav"><button id="nCart" data-t="cart"><span class="ic">🛒<i class="bdg hide" id="bdg">0</i></span><span>Carrito</span></button><button id="nCat" class="on" data-t="cat"><span class="ic">📒</span><span>Catálogo</span></button></nav>
+    <div id="sOrd" class="hide"><div class="msg" id="msgO"></div><div id="ord"></div></div>
+    <nav class="nav"><button id="nCart" data-t="cart"><span class="ic">🛒<i class="bdg hide" id="bdg">0</i></span><span>Carrito</span></button><button id="nCat" class="on" data-t="cat"><span class="ic">📒</span><span>Catálogo</span></button><button id="nOrd" data-t="ord"><span class="ic">📥<i class="bdg hide" id="bdgO">0</i></span><span>Pedidos</span></button></nav>
   </div>
 </div>
 
 <div id="vC" class="hide">
+  <div id="cA">
   <div class="card" id="askC">
     <h2>Mi carrito</h2>
     <label>Tu usuario de TikTok</label>
@@ -110,6 +114,19 @@ body{padding-bottom:96px}
     <button class="btn" id="see">Ver mi carrito</button>
   </div>
   <div class="card hide" id="cartC"></div>
+  </div>
+  <div id="cB" class="hide">
+    <div class="card">
+      <h2>Catálogo</h2>
+      <div class="msg" id="msgK"></div>
+      <div id="who2"><label>Tu usuario de TikTok</label><input id="cuser2" placeholder="@usuario" autocapitalize="off" autocomplete="off"></div>
+      <input id="ccsearch" placeholder="Buscar producto..." style="margin-top:8px">
+      <div class="chips" id="ccatChips"></div>
+      <div id="ccat"></div>
+    </div>
+  </div>
+  <div class="sbar hide" id="sbar"><b id="sbarT"></b><button class="btn" id="send" style="width:auto;margin:0;padding:10px 16px">Enviar pedido</button></div>
+  <nav class="nav"><button id="kCart" class="on"><span class="ic">🛒</span><span>Mi carrito</span></button><button id="kCat"><span class="ic">📒<i class="bdg hide" id="bdgK">0</i></span><span>Catálogo</span></button></nav>
 </div>
 
 <script type="module">
@@ -138,10 +155,10 @@ async function loadFb(){
 }
 
 const $=i=>document.getElementById(i);
-const norm=u=>(u||"").trim().replace(/^@+/,"").toLowerCase();
+const norm=u=>(u||"").trim().replace(/^@+/,"").toLowerCase().replace(/[^a-z0-9._-]/g,"");
 const L=n=>"L "+Number(n).toLocaleString("es-HN",{minimumFractionDigits:0,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const say=t=>{["msg","msgC"].forEach(k=>{if($(k))$(k).textContent=t});setTimeout(()=>["msg","msgC"].forEach(k=>{if($(k))$(k).textContent=""}),2500)};
+const say=t=>{["msg","msgC","msgO","msgK"].forEach(k=>{if($(k))$(k).textContent=t});setTimeout(()=>["msg","msgC","msgO","msgK"].forEach(k=>{if($(k))$(k).textContent=""}),2500)};
 const ready=!FIREBASE_CONFIG.apiKey.startsWith("PEGA");
 let db,auth,clients={},cur="",img="",clearArm=false,unsubList=null,unsubC=null;
 const items=u=>(clients[u]&&clients[u].items)||[];
@@ -170,7 +187,8 @@ async function persist(){
   try{
     if(!items(cur).length)await deleteDoc(doc(db,"carritos",cur));
     else await setDoc(doc(db,"carritos",cur),{items:items(cur),updated:Date.now()});
-  }catch(e){say("No se pudo guardar. Revisa tu conexión")}
+  return true;
+  }catch(e){say("No se pudo guardar. Revisa tu conexión");return false}
 }
 function copyText(t){
   const fb=()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");say("Copiado ✅")}catch(e){say("No se pudo copiar")}document.body.removeChild(a)};
@@ -306,12 +324,100 @@ $("go").addEventListener("click",async()=>{
   catch(e){var c=(e&&e.code)||"desconocido";$("lmsg").textContent=(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-email")?"Correo o contraseña incorrectos ("+c+")":(c==="auth/network-request-failed"?"No hay conexión con Firebase. Abre la app desde su enlace en internet ("+c+")":"Error: "+c)}
 });
 $("out").onclick=()=>signOut(auth);
+let orders=[],armO="",unsubOrd=null,unsubK=null,sel={},cu="",catK="Todos",tabK="kc";
+const rid=()=>Date.now()+"-"+Math.random().toString(36).slice(2,7);
+const thumbH=p=>p.img?'<img class="thumb" alt="" src="'+esc(p.img)+'">':'<div class="thumb"></div>';
+function lines(o){return(o.items||[]).map(i=>{const p=catalog.find(x=>x.id===i.cid);const q=Math.max(1,Math.min(99,parseInt(i.qty)||1));return p?{p,q}:null}).filter(Boolean)}
+function renderOrd(){
+  $("bdgO").textContent=orders.length;$("bdgO").classList.toggle("hide",!orders.length);
+  $("ord").innerHTML=orders.length?orders.slice().sort((a,b)=>(a.created||0)-(b.created||0)).map(o=>{
+    const ls=lines(o),t=ls.reduce((a,l)=>a+l.p.price*l.q,0);
+    return'<div class="card"><h2>@'+esc(String(o.user).slice(0,40))+'</h2><small style="color:var(--mute)">'+esc(new Date(o.created||Date.now()).toLocaleString("es-HN"))+'</small>'+
+    (ls.length?ls.map(l=>'<div class="item">'+thumbH(l.p)+'<div class="info"><b>'+esc(l.p.name)+'</b><small>x'+l.q+' · '+L(l.p.price*l.q)+'</small></div></div>').join("")+'<div class="total"><span>Total</span><span>'+L(t)+'</span></div>':'<div class="empty">Son productos que ya no están en el catálogo</div>')+
+    '<button class="btn" data-a="ok" data-id="'+esc(o.id)+'">Aceptar y pasar al carrito</button><button class="btn ghost" data-a="no" data-id="'+esc(o.id)+'">'+(armO===o.id?"¿Seguro? Toca otra vez":"Rechazar")+'</button></div>';
+  }).join(""):'<div class="card"><div class="empty">No hay pedidos nuevos</div></div>';
+}
+$("ord").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const o=orders.find(x=>x.id===b.dataset.id);if(!o)return;
+  if(b.dataset.a==="no"){
+    if(armO!==o.id){armO=o.id;renderOrd();return}
+    armO="";try{await deleteDoc(doc(db,"pedidos",o.id))}catch(err){say("No se pudo rechazar")}
+    return;
+  }
+  const u=norm(o.user),ls=lines(o);
+  if(!u||!ls.length){say("Este pedido no tiene usuario o productos válidos. Recházalo");return}
+  if(!clients[u])clients[u]={items:[]};
+  ls.forEach((l,k)=>{const ex=clients[u].items.find(i=>i.cid===l.p.id);if(ex)ex.qty+=l.q;else clients[u].items.push({id:Date.now()+"-"+k,cid:l.p.id,name:l.p.name,price:l.p.price,qty:l.q,img:l.p.img||""})});
+  cur=u;$("user").value="@"+u;clearArm=false;render();
+  if(!await persist())return;
+  try{await deleteDoc(doc(db,"pedidos",o.id));say("Pedido aceptado. Ya está en el carrito de @"+u)}catch(err){say("Se pasó al carrito, pero no se pudo borrar el pedido")}
+});
+function renderChipsK(){$("ccatChips").innerHTML=["Todos"].concat(CATS).map(c=>'<button class="chip'+(catK===c?' on':'')+'" data-k="'+esc(c)+'">'+esc(c)+'</button>').join("")}
+$("ccatChips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;catK=b.dataset.k;renderChipsK();renderK()});
+function rowK(p){
+  const q=sel[p.id]||0,id=esc(p.id);
+  return'<div class="item">'+thumbH(p)+'<div class="info"><b>'+esc(p.name)+'</b><small>'+L(p.price)+'</small></div>'+(q?'<div class="qty"><button data-a="m" data-id="'+id+'">−</button><b>'+q+'</b><button data-a="p" data-id="'+id+'">+</button></div>':'<button class="chip on" data-a="p" data-id="'+id+'">＋ Agregar</button>')+'</div>';
+}
+function renderK(){
+  const q=$("ccsearch").value.trim().toLowerCase();
+  const l=catalog.filter(p=>String(p.name).toLowerCase().includes(q)&&(catK==="Todos"||cof(p)===catK));
+  let h="";
+  CATS.forEach(c=>{const g=l.filter(p=>cof(p)===c);if(!g.length)return;if(catK==="Todos")h+='<div class="gh">'+esc(c)+'</div>';h+=g.map(rowK).join("")});
+  $("ccat").innerHTML=h||'<div class="empty">'+(catalog.length?"No hay productos aquí":"Pronto habrá productos en el catálogo")+'</div>';
+  updateBar();
+}
+function updateBar(){
+  let n=0,t=0;
+  Object.keys(sel).forEach(id=>{const p=catalog.find(x=>x.id===id);if(p){n+=sel[id];t+=p.price*sel[id]}});
+  $("bdgK").textContent=n;$("bdgK").classList.toggle("hide",!n);
+  $("sbar").classList.toggle("hide",!(n&&tabK==="kk"));
+  $("sbarT").textContent=n+" producto"+(n==1?"":"s")+" · "+L(t);
+}
+$("ccat").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const id=b.dataset.id;
+  if(b.dataset.a==="p")sel[id]=Math.min(99,(sel[id]||0)+1);
+  else if(b.dataset.a==="m"){sel[id]=(sel[id]||0)-1;if(sel[id]<=0)delete sel[id]}
+  renderK();
+});
+$("ccsearch").addEventListener("input",renderK);
+["cuser","cuser2"].forEach(k=>$(k).addEventListener("input",function(){
+  cu=norm(this.value);try{localStorage.setItem("cu",cu)}catch(e){}
+  ["cuser","cuser2"].forEach(j=>{if(j!==k)$(j).value=cu?"@"+cu:""});
+}));
+$("send").addEventListener("click",async()=>{
+  if(!cu){say("Escribe tu usuario de TikTok arriba para enviar el pedido");return}
+  const it=Object.keys(sel).filter(id=>sel[id]>0&&catalog.some(p=>p.id===id)).map(id=>({cid:id,qty:sel[id]}));
+  if(!it.length)return;
+  $("send").textContent="Enviando...";
+  try{await setDoc(doc(db,"pedidos",rid()),{user:cu,items:it,created:Date.now()});sel={};renderK();say("¡Pedido enviado! Cuando la vendedora lo confirme, lo verás en tu carrito")}
+  catch(err){say("No se pudo enviar. Intenta de nuevo")}
+  $("send").textContent="Enviar pedido";
+});
+function kTab(t){
+  tabK=t;$("cA").classList.toggle("hide",t!=="kc");$("cB").classList.toggle("hide",t!=="kk");
+  $("kCart").classList.toggle("on",t==="kc");$("kCat").classList.toggle("on",t==="kk");updateBar();window.scrollTo(0,0);
+}
+$("kCart").onclick=()=>kTab("kc");$("kCat").onclick=()=>kTab("kk");
+function startClient(q){
+  let s0="";try{s0=localStorage.getItem("cu")||""}catch(e){}
+  cu=q||norm(s0);
+  ["cuser","cuser2"].forEach(k=>{$(k).value=cu?"@"+cu:""});
+  if(q)$("who2").classList.add("hide");
+  renderChipsK();
+  unsubK=onSnapshot(collection(db,"catalogo"),s=>{
+    catalog=[];s.forEach(d=>catalog.push({id:d.id,...d.data()}));
+    catalog.sort((a,b)=>String(a.name).localeCompare(String(b.name)));renderK();
+  },()=>{$("ccat").innerHTML='<div class="empty">No se pudo cargar el catálogo</div>'});
+  if(!q&&cu)watchClient(cu);
+}
 function sTab(t){
   $("sCat").classList.toggle("hide",t!=="cat");$("sCart").classList.toggle("hide",t!=="cart");
-  $("nCat").classList.toggle("on",t==="cat");$("nCart").classList.toggle("on",t==="cart");
+  $("sOrd").classList.toggle("hide",t!=="ord");
+  $("nCat").classList.toggle("on",t==="cat");$("nCart").classList.toggle("on",t==="cart");$("nOrd").classList.toggle("on",t==="ord");
   window.scrollTo(0,0);
 }
-document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>sTab(b.dataset.t));
+document.querySelectorAll("#panel .nav button").forEach(b=>b.onclick=()=>sTab(b.dataset.t));
 renderChips();
 /* ---- Pestañas y arranque ---- */
 function tab(v){$("vV").classList.toggle("hide",!v);$("vC").classList.toggle("hide",v);$("tV").classList.toggle("on",v);$("tC").classList.toggle("on",!v)}
@@ -331,14 +437,17 @@ else{
   if(q||!adm){ // clientas: solo ven su carrito; el panel de vendedora solo se abre con ?vendedora
     $("vV").classList.add("hide");$("vC").classList.remove("hide");
     if(q){$("askC").classList.add("hide");watchClient(q)}
+    startClient(q);
   }else{
     onAuthStateChanged(auth,u=>{
       $("login").classList.toggle("hide",!!u);$("panel").classList.toggle("hide",!u);
       if(unsubList){unsubList();unsubList=null}
       if(unsubCat){unsubCat();unsubCat=null}
+      if(unsubOrd){unsubOrd();unsubOrd=null}
+      if(u)unsubOrd=onSnapshot(collection(db,"pedidos"),s=>{orders=[];s.forEach(d=>orders.push({id:d.id,...d.data()}));renderOrd()},()=>say("No se pudieron leer los pedidos. Revisa las reglas de Firestore"));
       if(u)unsubCat=onSnapshot(collection(db,"catalogo"),s=>{
         catalog=[];s.forEach(d=>catalog.push({id:d.id,...d.data()}));
-        catalog.sort((a,b)=>String(a.name).localeCompare(String(b.name)));renderCat();
+        catalog.sort((a,b)=>String(a.name).localeCompare(String(b.name)));renderCat();renderOrd();
       },()=>say("No se pudo leer el catálogo. Revisa las reglas de Firestore"));
       if(u)unsubList=onSnapshot(collection(db,"carritos"),s=>{
         const c={};s.forEach(d=>c[d.id]=d.data());clients=c;render();
@@ -349,6 +458,6 @@ else{
 })();
 render();
 </script>
-<div class="sub" style="margin-top:18px">versión 4 · carrito y categorías</div>
+<div class="sub" style="margin-top:18px">versión 5 · pedidos de clientas</div>
 </body>
 </html>
