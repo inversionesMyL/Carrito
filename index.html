@@ -42,6 +42,14 @@ input{width:100%;padding:12px;border-radius:14px;border:1.5px solid var(--line);
 .link{background:none;border:0;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:8px}
 .chip.on{border-color:var(--pink);color:var(--pink);font-weight:700}
 #prev{width:80px;height:80px}
+select{width:100%;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+body{padding-bottom:96px}
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:20;box-shadow:0 -4px 14px rgba(232,62,140,.10)}
+.nav button{flex:1;border:0;background:transparent;color:var(--mute);padding:8px 0 6px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.nav button.on{color:var(--pink);font-weight:700}
+.nav .ic{font-size:26px;position:relative;line-height:1.1}
+.bdg{position:absolute;top:-4px;right:-14px;background:var(--pink);color:#fff;font-size:11px;font-style:normal;border-radius:999px;padding:1px 6px;font-weight:700}
+.gh{font-weight:700;color:var(--pink);margin:14px 0 2px;font-size:14px}
 .hide{display:none}
 </style>
 </head>
@@ -61,29 +69,36 @@ input{width:100%;padding:12px;border-radius:14px;border:1.5px solid var(--line);
   </div>
   <div id="panel" class="hide">
     <div class="card">
-      <h2>1. ¿Quién compra?</h2>
+      <h2>¿Quién compra?</h2>
       <label>Usuario de TikTok (pégalo aquí)</label>
       <input id="user" placeholder="@usuario" autocapitalize="off" autocomplete="off">
       <div class="chips" id="chips"></div>
     </div>
+    <div id="sCat">
     <div class="card">
-      <h2>2. Catálogo ⭐</h2>
+      <h2>Catálogo ⭐</h2>
       <input id="csearch" placeholder="Buscar producto...">
+      <div class="chips" id="catChips"></div>
       <div id="cat"></div>
       <div class="msg" id="msgC"></div>
     </div>
     <div class="card">
-      <h2>3. Producto nuevo</h2>
+      <h2>Producto nuevo</h2>
       <div class="photo"><img id="prev" class="thumb hide" alt=""><label class="pick">📷 Foto<input id="file" type="file" accept="image/*" capture="environment"></label></div>
       <div class="chips" id="bgs"><button class="chip on" data-bg="rosa">🌸 Rosa</button><button class="chip" data-bg="blanco">⚪ Blanco</button><button class="chip" data-bg="dorado">✨ Dorado</button><button class="chip" data-bg="none">Sin fondo</button></div>
       <label>Producto</label><input id="name" placeholder="Ej: Labial rosa mate">
+      <label>Categoría</label><select id="pcat"></select>
       <div class="row"><div><label>Precio (L)</label><input id="price" type="number" inputmode="decimal" placeholder="0"></div><div><label>Cantidad</label><input id="qtyIn" type="number" inputmode="numeric" value="1" min="1"></div></div>
       <button class="btn" id="add">Agregar al carrito 💖</button>
       <button class="btn ghost" id="addcat">⭐ Guardar en catálogo</button>
       <div class="msg" id="msg"></div>
     </div>
+    </div>
+    <div id="sCart" class="hide">
     <div class="card" id="cartV"></div>
     <div style="text-align:center"><button class="link" id="out">Cerrar sesión</button></div>
+    </div>
+    <nav class="nav"><button id="nCart" data-t="cart"><span class="ic">🛒<i class="bdg hide" id="bdg">0</i></span><span>Carrito</span></button><button id="nCat" class="on" data-t="cat"><span class="ic">📒</span><span>Catálogo</span></button></nav>
   </div>
 </div>
 
@@ -147,6 +162,7 @@ function cartHTML(u,edit){
   return h;
 }
 function render(){
+  {const n=cur?totals(cur).p:0;$("bdg").textContent=n;$("bdg").classList.toggle("hide",!n)}
   $("chips").innerHTML=Object.keys(clients).map(n=>'<button class="chip" data-u="'+esc(n)+'">@'+esc(n)+' · <b>'+L(totals(n).t)+'</b></button>').join("");
   $("cartV").innerHTML=cur?cartHTML(cur,true):'<div class="empty">Escribe el usuario de la clienta para empezar</div>';
 }
@@ -179,10 +195,27 @@ function watchClient(u){
 $("user").addEventListener("input",function(){cur=norm(this.value);clearArm=false;render()});
 $("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;cur=b.dataset.u;$("user").value="@"+cur;clearArm=false;render()});
 let catalog=[],armC="",unsubCat=null;
+const CATS=["Labiales","Rostro","Ojos","Cejas","Uñas","Cuidado de piel","Accesorios","Otros"];
+let catF="Todos";
+const cof=p=>CATS.includes(p.cat)?p.cat:"Otros";
+$("pcat").innerHTML=CATS.map(c=>'<option>'+c+'</option>').join("");
+function renderChips(){
+  $("catChips").innerHTML=["Todos"].concat(CATS).map(c=>'<button class="chip'+(catF===c?' on':'')+'" data-k="'+esc(c)+'">'+esc(c)+'</button>').join("");
+}
+$("catChips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;catF=b.dataset.k;renderChips();renderCat()});
+function rowHTML(p){
+  return'<div class="item">'+(p.img?'<img class="thumb" alt="" src="'+esc(p.img)+'">':'<div class="thumb"></div>')+'<div class="info"><b>'+esc(p.name)+'</b><small>'+L(p.price)+'</small></div><button class="chip on" data-a="addc" data-id="'+esc(p.id)+'">＋ Agregar</button><button class="del" data-a="delc" data-id="'+esc(p.id)+'">'+(armC===p.id?"¿Seguro?":"✕")+'</button></div>';
+}
 function renderCat(){
   const q=$("csearch").value.trim().toLowerCase();
-  const l=catalog.filter(p=>p.name.toLowerCase().includes(q));
-  $("cat").innerHTML=l.length?l.map(p=>'<div class="item">'+(p.img?'<img class="thumb" alt="" src="'+esc(p.img)+'">':'<div class="thumb"></div>')+'<div class="info"><b>'+esc(p.name)+'</b><small>'+L(p.price)+'</small></div><button class="chip on" data-a="addc" data-id="'+esc(p.id)+'">＋ Agregar</button><button class="del" data-a="delc" data-id="'+esc(p.id)+'">'+(armC===p.id?"¿Seguro?":"✕")+'</button></div>').join(""):'<div class="empty">'+(catalog.length?"No hay coincidencias":"Aún no tienes productos en el catálogo. Guarda uno con ⭐")+'</div>';
+  const l=catalog.filter(p=>String(p.name).toLowerCase().includes(q)&&(catF==="Todos"||cof(p)===catF));
+  let h="";
+  CATS.forEach(c=>{
+    const g=l.filter(p=>cof(p)===c);if(!g.length)return;
+    if(catF==="Todos")h+='<div class="gh">'+esc(c)+'</div>';
+    h+=g.map(rowHTML).join("");
+  });
+  $("cat").innerHTML=h||'<div class="empty">'+(catalog.length?"No hay productos aquí":"Aún no tienes productos en el catálogo. Guarda uno con ⭐")+'</div>';
 }
 $("csearch").addEventListener("input",renderCat);
 $("cat").addEventListener("click",async e=>{
@@ -204,7 +237,7 @@ $("addcat").addEventListener("click",async()=>{
   const n=$("name").value.trim(),pr=parseFloat($("price").value);
   if(!n||isNaN(pr)||pr<0){say("Falta el nombre o el precio");return}
   try{
-    await setDoc(doc(db,"catalogo",Date.now()+""),{name:n,price:pr,img:img||"",updated:Date.now()});
+    await setDoc(doc(db,"catalogo",Date.now()+""),{name:n,price:pr,img:img||"",cat:$("pcat").value,updated:Date.now()});
     $("name").value="";$("price").value="";$("qtyIn").value=1;img="";rawEl=null;$("prev").classList.add("hide");$("file").value="";
     say("Guardado en el catálogo ⭐");
   }catch(err){say("No se pudo guardar. Revisa las reglas de Firestore")}
@@ -273,6 +306,13 @@ $("go").addEventListener("click",async()=>{
   catch(e){var c=(e&&e.code)||"desconocido";$("lmsg").textContent=(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-email")?"Correo o contraseña incorrectos ("+c+")":(c==="auth/network-request-failed"?"No hay conexión con Firebase. Abre la app desde su enlace en internet ("+c+")":"Error: "+c)}
 });
 $("out").onclick=()=>signOut(auth);
+function sTab(t){
+  $("sCat").classList.toggle("hide",t!=="cat");$("sCart").classList.toggle("hide",t!=="cart");
+  $("nCat").classList.toggle("on",t==="cat");$("nCart").classList.toggle("on",t==="cart");
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>sTab(b.dataset.t));
+renderChips();
 /* ---- Pestañas y arranque ---- */
 function tab(v){$("vV").classList.toggle("hide",!v);$("vC").classList.toggle("hide",v);$("tV").classList.toggle("on",v);$("tC").classList.toggle("on",!v)}
 $("tV").onclick=()=>tab(true);$("tC").onclick=()=>tab(false);
@@ -309,6 +349,6 @@ else{
 })();
 render();
 </script>
-<div class="sub" style="margin-top:18px">versión 3 · catálogo y fondos</div>
+<div class="sub" style="margin-top:18px">versión 4 · carrito y categorías</div>
 </body>
 </html>
