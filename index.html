@@ -106,9 +106,21 @@ const FIREBASE_CONFIG = {
   appId: "1:551570732044:web:f161624a22827f6d726a29"
 };
 /* ====================================================================== */
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,setDoc,deleteDoc,onSnapshot,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+let initializeApp,getFirestore,doc,setDoc,deleteDoc,onSnapshot,collection,getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut;
+async function loadFb(){
+  const srcs=[
+    ["https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"],
+    ["https://cdn.jsdelivr.net/npm/firebase@10.12.2/app/+esm","https://cdn.jsdelivr.net/npm/firebase@10.12.2/firestore/+esm","https://cdn.jsdelivr.net/npm/firebase@10.12.2/auth/+esm"]
+  ];
+  for(const u of srcs){
+    try{
+      const [a,f,g]=await Promise.all(u.map(x=>import(x)));
+      ({initializeApp}=a);({getFirestore,doc,setDoc,deleteDoc,onSnapshot,collection}=f);({getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}=g);
+      return true;
+    }catch(e){}
+  }
+  return false;
+}
 
 const $=i=>document.getElementById(i);
 const norm=u=>(u||"").trim().replace(/^@+/,"").toLowerCase();
@@ -255,6 +267,7 @@ $("cartV").addEventListener("click",async e=>{
 });
 $("go").addEventListener("click",async()=>{
   if(!ready){$("lmsg").textContent="Primero pega tu configuración de Firebase";return}
+  if(!auth){$("lmsg").textContent="Firebase no cargó. Recarga la página o desactiva bloqueadores.";return}
   $("lmsg").textContent="Entrando...";
   try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("lmsg").textContent=""}
   catch(e){var c=(e&&e.code)||"desconocido";$("lmsg").textContent=(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-email")?"Correo o contraseña incorrectos ("+c+")":(c==="auth/network-request-failed"?"No hay conexión con Firebase. Abre la app desde su enlace en internet ("+c+")":"Error: "+c)}
@@ -265,7 +278,12 @@ function tab(v){$("vV").classList.toggle("hide",!v);$("vC").classList.toggle("hi
 $("tV").onclick=()=>tab(true);$("tC").onclick=()=>tab(false);
 $("see").onclick=()=>{const u=norm($("cuser").value);if(u)watchClient(u)};
 
-if(!ready)$("setup").classList.remove("hide");
+(async()=>{
+const fbOk=ready?await loadFb():true;
+if(!fbOk){
+  $("setup").textContent="No se pudo cargar Firebase. Revisa tu internet, desactiva bloqueadores de anuncios o contenido y recarga la página.";
+  $("setup").classList.remove("hide");$("lmsg").textContent="Firebase no cargó. Recarga la página.";
+}else if(!ready)$("setup").classList.remove("hide");
 else{
   db=getFirestore(initializeApp(FIREBASE_CONFIG));auth=getAuth();
   const q=norm(new URLSearchParams(location.search).get("u"));
@@ -288,7 +306,9 @@ else{
     });
   }
 }
+})();
 render();
 </script>
+<div class="sub" style="margin-top:18px">versión 3 · catálogo y fondos</div>
 </body>
 </html>
